@@ -63,6 +63,7 @@ const AdminReviews = lazy(() => import('./pages/admin/AdminReviews'));
 const AdminSettings = lazy(() => import('./pages/admin/AdminSettings'));
 const AdminRoutines = lazy(() => import('./pages/admin/AdminRoutines'));
 const AdminBulkImport = lazy(() => import('./pages/admin/AdminBulkImport'));
+const AdminMasterTools = lazy(() => import('./pages/admin/AdminMasterTools'));
 
 // Employee Pages
 const EmployeeLogin = lazy(() => import('./pages/employee/EmployeeLogin'));
@@ -139,6 +140,7 @@ function App() {
         <Route path="/admin/settings" element={<AdminLayout><AdminSettings /></AdminLayout>} />
         <Route path="/admin/routines" element={<AdminLayout><AdminRoutines /></AdminLayout>} />
         <Route path="/admin/bulk-import" element={<AdminLayout><AdminBulkImport /></AdminLayout>} />
+        <Route path="/admin/master-tools" element={<AdminLayout><AdminMasterTools /></AdminLayout>} />
         
         {/* Employee Routes */}
         <Route path="/employee/login" element={

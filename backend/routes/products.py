@@ -211,6 +211,16 @@ async def get_all_products(
             active_only = True
     # Build the query
     query = {"is_active": True} if active_only else {}
+    # Public catalog: hide out-of-stock products entirely (business rule).
+    # Admins can still see all products via active_only=false.
+    if active_only:
+        query["$and"] = [
+            {"$or": [
+                {"is_to_be_launched": True},  # Coming-soon products are shown (different CTA)
+                {"stock_qty": {"$gt": 0}},
+                {"shades.stock_qty": {"$gt": 0}},
+            ]}
+        ]
     if niche:
         query["niche"] = niche
     if category:
@@ -967,16 +977,31 @@ async def validate_cart(data: CartValidateRequest):
     volume_discount_percent = 0
     settings_doc = await db.site_settings.find_one({"_id": "main"}, {"_id": 0})
 
-    # Band Margin Strategy: free shipping ≥₹999, ₹99 convenience fee below, MOQ ₹300.
-    # Overridable via site_settings (free_shipping_threshold / shipping_fee / moq_amount).
+    # Band Margin Strategy: free shipping ≥₹999, ₹49 delivery below, MOQ ₹300.
+    # Plus: psychological pricing charges shown to customer.
+    #   • Packaging fee: ₹10 always (covers eco-packaging)
+    #   • Taxes & charges: ₹99 if < ₹999, else ₹49 (50% off — incentive to hit ₹999)
+    #   • Delivery: ₹49 if < ₹999, else FREE
     free_shipping_threshold = float((settings_doc or {}).get("free_shipping_threshold") or 999)
-    shipping_fee_amount = float((settings_doc or {}).get("shipping_fee") or 99)
+    delivery_fee_amount = float((settings_doc or {}).get("delivery_fee") or 49)
+    tax_charges_full = float((settings_doc or {}).get("tax_charges") or 99)
+    packaging_fee_amount = float((settings_doc or {}).get("packaging_fee") or 10)
     moq_amount = float((settings_doc or {}).get("moq_amount") or 300)
     pre_ship_total = max(total - volume_discount, 0)
-    shipping_fee = 0 if pre_ship_total >= free_shipping_threshold else shipping_fee_amount
+
+    qualifies_999 = pre_ship_total >= free_shipping_threshold
+    delivery_fee = 0 if qualifies_999 else delivery_fee_amount
+    tax_charges = round(tax_charges_full * 0.5) if qualifies_999 else tax_charges_full
+    packaging_fee = packaging_fee_amount if pre_ship_total > 0 else 0
+    # Savings on charges (50% off framing)
+    charges_savings = (delivery_fee_amount + round(tax_charges_full * 0.5)) if qualifies_999 else 0
+
     free_shipping_remaining = max(0, free_shipping_threshold - pre_ship_total)
     moq_remaining = max(0, moq_amount - pre_ship_total) if pre_ship_total > 0 else 0
     moq_block = bool(pre_ship_total > 0 and pre_ship_total < moq_amount)
+
+    # Keep legacy `shipping_fee` field for backward compatibility with older clients
+    shipping_fee = delivery_fee + tax_charges + packaging_fee
 
     final_total = pre_ship_total + cod_premium + shipping_fee
     total_savings = max(mrp_total - (final_total - shipping_fee - cod_premium), 0)
@@ -990,6 +1015,11 @@ async def validate_cart(data: CartValidateRequest):
         "volume_discount_percent": 0,
         "cod_premium": int(round(cod_premium)),
         "shipping_fee": int(round(shipping_fee)),
+        "delivery_fee": int(round(delivery_fee)),
+        "tax_charges": int(round(tax_charges)),
+        "tax_charges_original": int(round(tax_charges_full)),
+        "packaging_fee": int(round(packaging_fee)),
+        "charges_savings": int(round(charges_savings)),
         "free_shipping_threshold": int(round(free_shipping_threshold)),
         "free_shipping_remaining": int(round(free_shipping_remaining)),
         "moq_amount": int(round(moq_amount)),

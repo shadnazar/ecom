@@ -468,15 +468,46 @@ function CartPage() {
                 <div className="flex justify-between text-gray-700"><span>Subtotal</span><span className="font-medium">₹{cartData.subtotal?.toLocaleString()}</span></div>
                 {cartData.discount > 0 && <div className="flex justify-between text-green-600"><span>Coupon Discount</span><span>-₹{cartData.discount}</span></div>}
                 {/* Volume discount removed — no buy-more nudge on the cart summary */}
+                {/* Taxes & charges — psychological pricing with 50% off framing at ₹999 */}
+                {cartData.tax_charges > 0 && (
+                  <div className="flex justify-between text-gray-700" data-testid="tax-charges-row">
+                    <span className="flex items-center gap-1.5">
+                      Taxes &amp; Charges
+                      {cartData.tax_charges_original > cartData.tax_charges && (
+                        <span className="bg-green-100 text-green-700 text-[9px] font-bold px-1.5 py-0.5 rounded-full uppercase tracking-wider">50% OFF</span>
+                      )}
+                    </span>
+                    <span className="font-medium text-gray-900">
+                      {cartData.tax_charges_original > cartData.tax_charges && (
+                        <span className="text-gray-400 line-through mr-1.5">₹{cartData.tax_charges_original}</span>
+                      )}
+                      ₹{cartData.tax_charges}
+                    </span>
+                  </div>
+                )}
+                {/* Delivery */}
                 <div className="flex justify-between text-gray-700">
-                  <span>{cartData.shipping_fee > 0 ? 'Convenience &amp; Delivery Fee' : 'Shipping'}</span>
-                  {cartData.shipping_fee > 0
-                    ? <span className="font-medium text-orange-600" data-testid="shipping-fee">₹{cartData.shipping_fee}</span>
-                    : <span className="text-green-600 font-medium" data-testid="shipping-free">FREE</span>}
+                  <span>Delivery</span>
+                  {cartData.delivery_fee > 0
+                    ? <span className="font-medium text-orange-600" data-testid="delivery-fee">₹{cartData.delivery_fee}</span>
+                    : <span className="text-green-600 font-medium" data-testid="delivery-free">FREE</span>}
                 </div>
-                {cartData.shipping_fee > 0 && cartData.free_shipping_remaining > 0 && (
-                  <div className="bg-amber-50 border border-amber-100 rounded-lg p-2 text-[11px] text-amber-800 leading-snug" data-testid="free-shipping-nudge">
-                    <span className="font-semibold">Add ₹{Math.ceil(cartData.free_shipping_remaining)} more</span> to skip the ₹{cartData.shipping_fee} fee and get <span className="font-semibold">free delivery</span> 🚚
+                {/* Eco packaging */}
+                {cartData.packaging_fee > 0 && (
+                  <div className="flex justify-between text-gray-500 text-xs" data-testid="packaging-row">
+                    <span className="flex items-center gap-1">📦 Eco Packaging</span>
+                    <span>₹{cartData.packaging_fee}</span>
+                  </div>
+                )}
+                {/* Nudge banner — show only when cart < ₹999 */}
+                {cartData.free_shipping_remaining > 0 && (
+                  <div className="bg-gradient-to-r from-amber-50 to-orange-50 border border-amber-200 rounded-lg p-2.5 text-[11px] text-amber-900 leading-snug" data-testid="free-shipping-nudge">
+                    🎁 Add <span className="font-bold">₹{Math.ceil(cartData.free_shipping_remaining)}</span> more to unlock <span className="font-semibold">FREE delivery</span> + <span className="font-semibold">50% OFF taxes</span> — save up to ₹{(cartData.delivery_fee || 0) + Math.round((cartData.tax_charges_original || 0) / 2)}
+                  </div>
+                )}
+                {cartData.charges_savings > 0 && (
+                  <div className="bg-green-50 border border-green-200 rounded-lg p-2 text-[11px] text-green-800 leading-snug" data-testid="qualified-banner">
+                    🎉 You unlocked <span className="font-bold">FREE delivery</span> + <span className="font-bold">50% OFF taxes</span> — saving ₹{cartData.charges_savings}!
                   </div>
                 )}
                 {cartData.moq_block && (

@@ -12,6 +12,7 @@ const NAV_ITEMS = [
   { to: '/admin/orders', label: 'Orders', icon: Package, color: 'amber' },
   { to: '/admin/products', label: 'Products', icon: Package, color: 'green' },
   { to: '/admin/bulk-import', label: 'Bulk Import (Excel)', icon: Upload, color: 'indigo' },
+  { to: '/admin/master-tools', label: 'Master Tools', icon: Sparkles, color: 'emerald' },
   { to: '/admin/concerns', label: 'Concerns & Categories', icon: Sparkles, color: 'pink' },
   { to: '/admin/niches', label: 'Niche Customization', icon: Settings, color: 'emerald' },
   { to: '/admin/categories-hub', label: 'Shop by Category Hub', icon: Sparkles, color: 'rose' },
