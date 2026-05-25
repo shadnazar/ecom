@@ -193,7 +193,7 @@ async def wipe_niche(
 # Niche-segmented order download (3 niches × dealer/in-house)
 # ============================================================
 
-@router.get("/orders/export")
+@router.get("/orders/export-sheet")
 async def export_orders(
     niche: str = Query("all", description="anti-aging | skincare | cosmetics | all"),
     sheet_type: str = Query("inhouse", description="inhouse | dealer"),

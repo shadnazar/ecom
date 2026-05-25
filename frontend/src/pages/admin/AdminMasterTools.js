@@ -343,7 +343,7 @@ function MarginBulkPanel() {
 function OrderExportPanel() {
   const download = (niche, sheetType) => {
     const token = localStorage.getItem('admin_session') || '';
-    const url = `${API}/admin/orders/export?niche=${niche}&sheet_type=${sheetType}`;
+    const url = `${API}/admin/orders/export-sheet?niche=${niche}&sheet_type=${sheetType}`;
     // Open with header via fetch then save HTML
     fetch(url, { headers: getAdminAuthHeaders() })
       .then(r => r.text())
