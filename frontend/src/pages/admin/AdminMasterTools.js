@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import axios from 'axios';
-import { Upload, Layers, Percent, FileDown, RefreshCw, AlertTriangle, CheckCircle, Truck } from 'lucide-react';
+import { Upload, Layers, Percent, FileDown, RefreshCw, AlertTriangle, CheckCircle, Truck, Edit2, X, Sparkles, Link as LinkIcon } from 'lucide-react';
 import { getAdminToken } from '../../utils/adminAuth';
 
 const API = process.env.REACT_APP_BACKEND_URL + '/api';
@@ -157,6 +157,7 @@ function ProductGroupsPanel() {
   const [selected, setSelected] = useState(null);
   const [groupProducts, setGroupProducts] = useState(null);
   const [groupPage, setGroupPage] = useState(1);
+  const [editing, setEditing] = useState(null);
 
   const loadGroups = useCallback(async () => {
     setGroups(null);
@@ -227,6 +228,7 @@ function ProductGroupsPanel() {
                   <th className="text-left py-2">Brand</th>
                   <th className="text-right py-2">Price</th>
                   <th className="text-right py-2">MRP</th>
+                  <th className="text-right py-2">Edit</th>
                 </tr>
               </thead>
               <tbody>
@@ -236,6 +238,9 @@ function ProductGroupsPanel() {
                     <td className="py-2 text-gray-500">{p.brand}</td>
                     <td className="py-2 text-right font-semibold">₹{p.prepaid_price}</td>
                     <td className="py-2 text-right text-gray-400 line-through">₹{p.mrp}</td>
+                    <td className="py-2 text-right">
+                      <button onClick={() => setEditing(p)} data-testid={`mt-edit-${p.slug}`} className="text-emerald-600 hover:text-emerald-800 p-1"><Edit2 size={14} /></button>
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -248,8 +253,174 @@ function ProductGroupsPanel() {
           </>
         )}
       </div>
+
+      {editing && <ProductEditModal product={editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); openGroup(selected, groupPage); }} />}
     </div>
   );
+}
+
+// ============================================================
+// Product Edit Modal — with URL Analyze + Fill with AI
+// ============================================================
+function ProductEditModal({ product, onClose, onSaved }) {
+  const [form, setForm] = useState({
+    name: product.name || '',
+    brand: product.brand || '',
+    tagline: product.tagline || '',
+    description: product.description || '',
+    key_ingredients: product.key_ingredients || '',
+    benefits: (product.benefits || []).join('\n'),
+    how_to_use: product.how_to_use || '',
+    size: product.size || '',
+    stock_qty: product.stock_qty ?? 100,
+  });
+  const [url, setUrl] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
+  const [urlBusy, setUrlBusy] = useState(false);
+  const [err, setErr] = useState('');
+
+  const analyzeUrl = async () => {
+    if (!url.trim()) return;
+    setUrlBusy(true); setErr('');
+    try {
+      const { data } = await axios.post(`${API}/admin/products/analyze-url`,
+        { url: url.trim() },
+        { headers: getAdminAuthHeaders(), timeout: 60000 }
+      );
+      setForm(prev => ({
+        ...prev,
+        name: data.name || prev.name,
+        brand: data.brand || prev.brand,
+        tagline: data.tagline || prev.tagline,
+        description: data.description || prev.description,
+        key_ingredients: data.key_ingredients || prev.key_ingredients,
+        benefits: (data.benefits || []).join('\n') || prev.benefits,
+        how_to_use: data.how_to_use || prev.how_to_use,
+        size: data.size || prev.size,
+      }));
+    } catch (e) {
+      setErr(`URL analyze failed: ${e?.response?.data?.detail || e.message}`);
+    } finally {
+      setUrlBusy(false);
+    }
+  };
+
+  const fillAI = async () => {
+    setAiBusy(true); setErr('');
+    try {
+      const { data } = await axios.post(`${API}/admin/products/${product.slug}/fill-with-ai`,
+        {},
+        { headers: getAdminAuthHeaders(), timeout: 60000 }
+      );
+      const upd = data.updated || {};
+      setForm(prev => ({
+        ...prev,
+        description: upd.description || prev.description,
+        key_ingredients: upd.key_ingredients || prev.key_ingredients,
+        benefits: (upd.benefits || []).join('\n') || prev.benefits,
+        how_to_use: upd.how_to_use || prev.how_to_use,
+        tagline: upd.tagline || prev.tagline,
+      }));
+    } catch (e) {
+      setErr(`AI fill failed: ${e?.response?.data?.detail || e.message}`);
+    } finally {
+      setAiBusy(false);
+    }
+  };
+
+  const save = async () => {
+    setBusy(true); setErr('');
+    try {
+      const body = {
+        name: form.name,
+        brand: form.brand,
+        tagline: form.tagline,
+        description: form.description,
+        key_ingredients: form.key_ingredients,
+        benefits: form.benefits.split('\n').filter(b => b.trim()),
+        how_to_use: form.how_to_use,
+        size: form.size,
+        stock_qty: Number(form.stock_qty),
+        // allow_price_change defaults to false — price stays untouched
+      };
+      await axios.put(`${API}/admin/products/${product.slug}`, body, { headers: getAdminAuthHeaders() });
+      onSaved();
+    } catch (e) {
+      setErr(`Save failed: ${e?.response?.data?.detail || e.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-center justify-center p-4">
+      <div className="bg-white rounded-2xl max-w-3xl w-full max-h-[92vh] overflow-y-auto">
+        <div className="flex justify-between items-center p-4 border-b sticky top-0 bg-white z-10">
+          <div>
+            <h3 className="font-bold">Edit Product</h3>
+            <p className="text-xs text-gray-500 font-mono">{product.slug}</p>
+          </div>
+          <button onClick={onClose} className="text-gray-400 hover:text-gray-700"><X size={20} /></button>
+        </div>
+
+        {/* TOP: Analyze URL */}
+        <div className="p-4 bg-blue-50 border-b border-blue-100">
+          <label className="block text-xs font-bold text-blue-800 uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+            <LinkIcon size={12} /> Analyze URL (paste brand product URL → AI extracts everything except price)
+          </label>
+          <div className="flex gap-2">
+            <input
+              value={url}
+              onChange={e => setUrl(e.target.value)}
+              data-testid="pe-url-input"
+              placeholder="https://www.purplle.com/product/..."
+              className="flex-1 border border-blue-300 rounded-lg p-2 text-sm"
+            />
+            <button onClick={analyzeUrl} disabled={urlBusy || !url.trim()} data-testid="pe-url-analyze" className="bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold px-4 py-2 rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">
+              {urlBusy ? <RefreshCw className="animate-spin" size={14} /> : <LinkIcon size={14} />} Analyze
+            </button>
+          </div>
+        </div>
+
+        <div className="p-4 space-y-3">
+          <Row label="Name"><input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} data-testid="pe-name" className="w-full border border-gray-300 rounded-lg p-2 text-sm" /></Row>
+          <Row label="Brand"><input value={form.brand} onChange={e => setForm({ ...form, brand: e.target.value })} data-testid="pe-brand" className="w-full border border-gray-300 rounded-lg p-2 text-sm" /></Row>
+          <Row label="Tagline"><input value={form.tagline} onChange={e => setForm({ ...form, tagline: e.target.value })} className="w-full border border-gray-300 rounded-lg p-2 text-sm" /></Row>
+          <Row label="Description (long form)"><textarea rows="4" value={form.description} onChange={e => setForm({ ...form, description: e.target.value })} data-testid="pe-desc" className="w-full border border-gray-300 rounded-lg p-2 text-sm" /></Row>
+          <Row label="Key Ingredients"><input value={form.key_ingredients} onChange={e => setForm({ ...form, key_ingredients: e.target.value })} className="w-full border border-gray-300 rounded-lg p-2 text-sm" /></Row>
+          <Row label="Benefits (one per line)"><textarea rows="3" value={form.benefits} onChange={e => setForm({ ...form, benefits: e.target.value })} className="w-full border border-gray-300 rounded-lg p-2 text-sm font-mono" /></Row>
+          <Row label="How to Use"><textarea rows="2" value={form.how_to_use} onChange={e => setForm({ ...form, how_to_use: e.target.value })} className="w-full border border-gray-300 rounded-lg p-2 text-sm" /></Row>
+          <div className="grid grid-cols-2 gap-3">
+            <Row label="Size"><input value={form.size} onChange={e => setForm({ ...form, size: e.target.value })} className="w-full border border-gray-300 rounded-lg p-2 text-sm" /></Row>
+            <Row label="Stock"><input type="number" value={form.stock_qty} onChange={e => setForm({ ...form, stock_qty: e.target.value })} className="w-full border border-gray-300 rounded-lg p-2 text-sm" /></Row>
+          </div>
+
+          {/* Price (locked — display only) */}
+          <div className="bg-gray-50 border border-gray-200 rounded-lg p-3 text-xs flex justify-between items-center">
+            <span className="text-gray-600">🔒 Price is locked here — change in Margin Bulk tab. MRP ₹{product.mrp}, listing ₹{product.prepaid_price}</span>
+          </div>
+
+          {err && <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-800">{err}</div>}
+        </div>
+
+        {/* BOTTOM: Fill with AI + Save */}
+        <div className="p-4 border-t bg-gray-50 sticky bottom-0 flex gap-2 justify-end">
+          <button onClick={fillAI} disabled={aiBusy} data-testid="pe-fill-ai" className="bg-purple-600 hover:bg-purple-700 text-white text-sm font-bold px-4 py-2.5 rounded-lg disabled:opacity-50 inline-flex items-center gap-1.5">
+            {aiBusy ? <RefreshCw className="animate-spin" size={14} /> : <Sparkles size={14} />} Fill with AI
+          </button>
+          <button onClick={onClose} className="bg-gray-200 hover:bg-gray-300 text-gray-800 text-sm font-bold px-4 py-2.5 rounded-lg">Cancel</button>
+          <button onClick={save} disabled={busy} data-testid="pe-save" className="bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold px-6 py-2.5 rounded-lg disabled:opacity-50">
+            {busy ? 'Saving...' : 'Save'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, children }) {
+  return <div><label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">{label}</label>{children}</div>;
 }
 
 // ============================================================

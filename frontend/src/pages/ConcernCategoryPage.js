@@ -377,24 +377,27 @@ export default function ConcernCategoryPage({ mode = 'concern' }) {
               {visibleProducts.map(product => <ProductCard key={product.slug} product={product} />)}
             </div>
             {hasMore && (
-              <div className="flex justify-center mt-6">
-                <button
-                  type="button"
-                  onClick={loadMore}
-                  disabled={loadingMore}
-                  data-testid="ccp-load-more"
-                  className="px-6 h-11 rounded-full bg-white ring-1 ring-stone-300 text-sm font-bold text-stone-800 hover:bg-stone-50 disabled:opacity-60 transition-colors flex items-center gap-2"
-                >
-                  {loadingMore ? (
-                    <>
-                      <span className="w-4 h-4 border-2 border-stone-600 border-t-transparent rounded-full animate-spin" />
-                      Loading…
-                    </>
-                  ) : (
-                    <>Load more · {Math.max(0, total - visibleProducts.length)} remaining</>
-                  )}
-                </button>
-              </div>
+              <>
+                <ConcernInfiniteSentinel onIntersect={loadMore} disabled={loadingMore} />
+                <div className="flex justify-center mt-6">
+                  <button
+                    type="button"
+                    onClick={loadMore}
+                    disabled={loadingMore}
+                    data-testid="ccp-load-more"
+                    className="px-6 h-11 rounded-full bg-white ring-1 ring-stone-300 text-sm font-bold text-stone-800 hover:bg-stone-50 disabled:opacity-60 transition-colors flex items-center gap-2"
+                  >
+                    {loadingMore ? (
+                      <>
+                        <span className="w-4 h-4 border-2 border-stone-600 border-t-transparent rounded-full animate-spin" />
+                        Loading…
+                      </>
+                    ) : (
+                      <>Load more · {Math.max(0, total - visibleProducts.length)} remaining</>
+                    )}
+                  </button>
+                </div>
+              </>
             )}
           </>
         )}

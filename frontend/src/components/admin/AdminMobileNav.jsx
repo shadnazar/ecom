@@ -28,6 +28,7 @@ const NAV_ITEMS = [
   { to: '/admin/live-visitors', label: 'Live Visitors', icon: Activity, color: 'green' },
   { to: '/admin/user-journey', label: 'User Journey', icon: Route, color: 'gray' },
   { to: '/admin/referrals', label: 'Referrals', icon: Gift, color: 'purple' },
+  { to: '/admin/gift-cards', label: 'Gift Cards', icon: Gift, color: 'rose' },
   { to: '/admin/employees', label: 'Employees', icon: Shield, color: 'orange' },
   { to: '/admin/whatsapp', label: 'WhatsApp', icon: MessageSquare, color: 'green' },
   { to: '/admin/settings', label: 'Settings', icon: Settings, color: 'gray' },

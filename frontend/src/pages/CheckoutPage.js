@@ -32,7 +32,7 @@ function CheckoutPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const { trackAction, trackPurchase, trackGAEvent } = useTracking();
-  const { cartData: passedCartData, paymentMethod: passedMethod, coupon } = location.state || {};
+  const { cartData: passedCartData, paymentMethod: passedMethod, coupon, giftCard } = location.state || {};
   const [cartData, setCartData] = useState(passedCartData);
   const [paymentMethod, setPaymentMethod] = useState(passedMethod || 'prepaid');
   const [formData, setFormData] = useState({ name: '', phone: '', email: '', house_number: '', area: '', city: '', pincode: '', state: '' });
@@ -96,7 +96,7 @@ function CheckoutPage() {
     if (!cartData) {
       const cart = getCart();
       if (!cart.items.length) { navigate('/cart'); return; }
-      axios.post(`${API}/api/cart/validate`, { items: cart.items, payment_method: paymentMethod, coupon_code: coupon?.code })
+      axios.post(`${API}/api/cart/validate`, { items: cart.items, payment_method: paymentMethod, coupon_code: coupon?.code, gift_card_code: giftCard?.code || null })
         .then(res => setCartData(res.data)).catch(() => navigate('/cart'));
     }
   }, []);
@@ -130,7 +130,7 @@ function CheckoutPage() {
     if (!cartData) return;
     const cart = getCart();
     if (!cart.items.length) return;
-    axios.post(`${API}/api/cart/validate`, { items: cart.items, payment_method: paymentMethod, coupon_code: coupon?.code })
+    axios.post(`${API}/api/cart/validate`, { items: cart.items, payment_method: paymentMethod, coupon_code: coupon?.code, gift_card_code: giftCard?.code || null })
       .then(res => setCartData(res.data)).catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paymentMethod]);
@@ -155,7 +155,7 @@ function CheckoutPage() {
     setSubmitting(true);
     trackAction('payment_method_selected', { method: paymentMethod });
     const referralCode = (typeof window !== 'undefined') ? sessionStorage.getItem('referralCode') : null;
-    const payload = { ...formData, payment_method: paymentMethod, amount: cartData.total, items: cartData.items, coupon_code: coupon?.code || null, coupon_discount: coupon?.discount || 0, referral_code: referralCode || null };
+    const payload = { ...formData, payment_method: paymentMethod, amount: cartData.total, items: cartData.items, coupon_code: coupon?.code || null, coupon_discount: coupon?.discount || 0, referral_code: referralCode || null, gift_card_code: cartData.gift_card?.code || null, gift_card_discount: cartData.gift_card_discount || 0 };
     const fireConversion = (orderId) => {
       trackAction('order_complete', { order_id: orderId, total: cartData.total, items: cartData.item_count, payment_method: paymentMethod });
       trackPurchase(orderId, cartData.total, paymentMethod);

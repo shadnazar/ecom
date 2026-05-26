@@ -869,6 +869,7 @@ class CartItem(BaseModel):
 class CartValidateRequest(BaseModel):
     items: List[CartItem]
     coupon_code: Optional[str] = None
+    gift_card_code: Optional[str] = None
     payment_method: str = "prepaid"
 
 
@@ -879,9 +880,10 @@ async def validate_cart(data: CartValidateRequest):
     subtotal = 0
     mrp_total = 0
     stock_warnings = []  # list of {slug, message, capped_to}
-    
-    is_cod = (data.payment_method or "").lower() == "cod"
-    cod_premium = 50 if is_cod else 0  # COD costs ₹50 more (achieved by reducing savings)
+
+    # COD no longer carries a premium — the new platform fee covers both COD + prepaid
+    # uniformly (delivery & taxes are the differentiators below).
+    cod_premium = 0
 
     for item in data.items:
         if item.product_slug:
@@ -985,7 +987,8 @@ async def validate_cart(data: CartValidateRequest):
     free_shipping_threshold = float((settings_doc or {}).get("free_shipping_threshold") or 999)
     delivery_fee_amount = float((settings_doc or {}).get("delivery_fee") or 49)
     tax_charges_full = float((settings_doc or {}).get("tax_charges") or 99)
-    packaging_fee_amount = float((settings_doc or {}).get("packaging_fee") or 10)
+    # ₹15 = ₹10 eco packaging + ₹5 platform fee (merged for simpler UI per Jan-2026 spec)
+    packaging_fee_amount = float((settings_doc or {}).get("packaging_fee") or 15)
     moq_amount = float((settings_doc or {}).get("moq_amount") or 300)
     pre_ship_total = max(total - volume_discount, 0)
 
@@ -1005,6 +1008,26 @@ async def validate_cart(data: CartValidateRequest):
 
     final_total = pre_ship_total + cod_premium + shipping_fee
     total_savings = max(mrp_total - (final_total - shipping_fee - cod_premium), 0)
+
+    # Apply gift card AFTER all charges — gift card can pay for charges too
+    gift_card_discount = 0
+    gift_card_info = None
+    if data.gift_card_code:
+        from services.gift_card_service import GiftCardService
+        gc_svc = GiftCardService(db)
+        gc_res = await gc_svc.validate_for_redemption(data.gift_card_code, final_total)
+        if gc_res.get("valid"):
+            gift_card_discount = gc_res["discount"]
+            gift_card_info = {
+                "code": gc_res["code"],
+                "discount": gc_res["discount"],
+                "remaining_balance": gc_res["remaining_balance"],
+                "remaining_after": gc_res["remaining_after"],
+                "message": gc_res["message"],
+            }
+            final_total = max(0, final_total - gift_card_discount)
+        else:
+            gift_card_info = {"error": gc_res.get("message", "Invalid gift card")}
     
     return {
         "items": validated_items,
@@ -1026,6 +1049,8 @@ async def validate_cart(data: CartValidateRequest):
         "moq_remaining": int(round(moq_remaining)),
         "moq_block": moq_block,
         "payment_method": data.payment_method,
+        "gift_card": gift_card_info,
+        "gift_card_discount": int(round(gift_card_discount)),
         "total": int(round(final_total)),
         "savings": int(round(total_savings)),
         "item_count": total_items,
